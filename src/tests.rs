@@ -49,7 +49,9 @@ fn signed(request: Request, scope: &str, access_key: &str, key: &str) -> Request
 /// answers `request`, its body `length` bytes.
 fn answered(request: &Request, length: u64, scope: &str) -> Answer {
     let gate = Proving(vec![Arc::new(
-        SigV4Authenticator::new().holding("AKID", secret("secret")),
+        SigV4Authenticator::new()
+            .with_clock(authenticate::clock::Clock::system(900).reading(|| 1_789_041_600))
+            .holding("AKID", secret("secret")),
     )]);
     let inward: Vec<Arc<dyn Inward>> = vec![Arc::new(SigV4Inward)];
     let admit = Gated::new(inward, Arc::new(gate));

@@ -93,9 +93,17 @@ impl Claiming for Reading {
 #[derive(Clone, Default)]
 pub struct SigV4Authenticator {
     keys: BTreeMap<String, Secret>,
+    freshness: authenticate::replay::Signed,
 }
 
 impl SigV4Authenticator {
+    /// Set the clock and permitted request skew before opening the gate.
+    #[must_use]
+    pub fn with_clock(mut self, clock: authenticate::clock::Clock) -> Self {
+        self.freshness = authenticate::replay::Signed::new(clock);
+        self
+    }
+
     /// Holding no key yet.
     #[must_use]
     pub fn new() -> Self {
@@ -151,11 +159,30 @@ impl Authenticator for SigV4Authenticator {
             return Ok(Verified::Refused);
         };
         Ok(
-            if mac(secret.text(), credential_scope, to_sign).verify(&given) {
+            if mac(secret.text(), credential_scope, to_sign).verify(&given)
+                && signed_at(to_sign).is_some_and(|at| self.freshness.admit(&given, at))
+            {
                 Verified::Proven
             } else {
                 Verified::Refused
             },
         )
     }
+}
+
+fn signed_at(text: &str) -> Option<i64> {
+    let stamp = text.lines().nth(1)?;
+    if stamp.len() != 16 || !stamp.ends_with('Z') || stamp.get(8..9)? != "T" {
+        return None;
+    }
+    let date = format!(
+        "{}-{}-{}T{}:{}:{}Z",
+        stamp.get(..4)?,
+        stamp.get(4..6)?,
+        stamp.get(6..8)?,
+        stamp.get(9..11)?,
+        stamp.get(11..13)?,
+        stamp.get(13..15)?
+    );
+    i64::try_from(codec::civil::read_rfc3339(&date)? / 1_000_000_000).ok()
 }
