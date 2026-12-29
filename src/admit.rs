@@ -61,7 +61,7 @@ impl Claiming for Reading {
         let scope = Scope::read(&signing.scope)?;
         let request = &signing.request;
         let authorization = request
-            .header_value("authorization")
+            .header_value(codec::header::AUTHORIZATION)
             .ok_or_else(|| AuthenticateError::new("a request with no Authorization"))?;
         let (credential, headers, signature) = parts(authorization)?;
         let (access_key, credential_scope) = credential

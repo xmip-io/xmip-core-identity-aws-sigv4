@@ -40,7 +40,7 @@ fn signed(request: Request, scope: &str, access_key: &str, key: &str) -> Request
     assert_matches!(exchange.step(&[]), Ok(Step::Done), "said once");
     assert!(!format!("{said:?}").contains("Signature"), "never printed");
     request.header(
-        "Authorization",
+        codec::header::AUTHORIZATION,
         said.text().expect("the Authorization value should be text"),
     )
 }
@@ -82,7 +82,7 @@ fn the_mechanism_is_declared_here_as_a_shared_secret_that_authenticates() {
 #[test]
 fn the_documented_s3_example_signs_as_aws_says_it_does() {
     let request = Request::new("GET", "/test.txt")
-        .header("Host", "examplebucket.s3.amazonaws.com")
+        .header(codec::header::HOST, "examplebucket.s3.amazonaws.com")
         .header("Range", "bytes=0-9")
         .header(PAYLOAD_HEADER, &payload_hash(b""))
         .header(DATE_HEADER, "20130524T000000Z");
@@ -93,7 +93,7 @@ fn the_documented_s3_example_signs_as_aws_says_it_does() {
         "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
     );
     let authorization = sent
-        .header_value("authorization")
+        .header_value(codec::header::AUTHORIZATION)
         .expect("the request should be signed");
     assert!(authorization.contains("SignedHeaders=host;range;x-amz-content-sha256;x-amz-date"));
     assert!(
@@ -111,9 +111,9 @@ fn the_documented_query_example_signs_as_aws_says_it_does() {
     let request = Request::new("GET", "/")
         .query("Action", "ListUsers")
         .query("Version", "2010-05-08")
-        .header("Host", "iam.amazonaws.com")
+        .header(codec::header::HOST, "iam.amazonaws.com")
         .header(
-            "Content-Type",
+            codec::header::CONTENT_TYPE,
             "application/x-www-form-urlencoded; charset=utf-8",
         )
         .header(DATE_HEADER, "20150830T123600Z");
@@ -124,7 +124,7 @@ fn the_documented_query_example_signs_as_aws_says_it_does() {
         "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY",
     );
     assert_eq!(
-        sent.header_value("authorization"),
+        sent.header_value(codec::header::AUTHORIZATION),
         Some(
             "AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20150830/us-east-1/iam/aws4_request, \
              SignedHeaders=content-type;host;x-amz-date, \
@@ -137,7 +137,7 @@ fn the_documented_query_example_signs_as_aws_says_it_does() {
 fn a_far_end_admits_a_signed_request_and_refuses_one_tampered_or_signed_elsewhere() {
     let request = Request::new("POST", "/123456789012/orders")
         .query("x", "1")
-        .header("Host", "127.0.0.1:9000")
+        .header(codec::header::HOST, "127.0.0.1:9000")
         .header(DATE_HEADER, AT)
         .body(b"Action=SendMessage&MessageBody=UNA");
     let sent = signed(request, "eu-north-1/sqs", "AKID", "secret");
@@ -171,7 +171,7 @@ fn a_far_end_admits_a_signed_request_and_refuses_one_tampered_or_signed_elsewher
     );
     refused(&unsigned, "eu-north-1/sqs");
     refused(
-        &unsigned.header("Authorization", "Basic x"),
+        &unsigned.header(codec::header::AUTHORIZATION, "Basic x"),
         "eu-north-1/sqs",
     );
 }
@@ -207,7 +207,7 @@ fn a_body_sent_as_it_is_read_is_signed_by_the_hash_its_head_carries() {
         panic!("a signature");
     };
     let sent = head.header(
-        "Authorization",
+        codec::header::AUTHORIZATION,
         said.text().expect("the Authorization value should be text"),
     );
     assert!(
