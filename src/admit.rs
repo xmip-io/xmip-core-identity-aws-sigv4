@@ -40,52 +40,42 @@ impl Inward for SigV4Inward {
     }
 
     fn open(&self, name: &str, opening: &Opening<'_>) -> Option<Box<dyn Claiming>> {
-        (name == ALGORITHM).then(|| {
-            Box::new(Reading {
-                named: opening.user.map(str::to_string),
-            }) as Box<dyn Claiming>
-        })
+        (name == ALGORITHM).then(|| opening.in_one(claimed))
     }
 }
 
-/// One request, and the access key its protocol named before it, where it
-/// named one.
-struct Reading {
-    named: Option<String>,
-}
-
-impl Claiming for Reading {
-    fn step(&mut self, response: &[u8]) -> Result<Claim, AuthenticateError> {
-        let signing = net::http::signing::read(response)
-            .map_err(|failure| AuthenticateError::new(failure.message))?;
-        let scope = Scope::read(&signing.scope)?;
-        let request = &signing.request;
-        let authorization = request
-            .header_value(codec::header::AUTHORIZATION)
-            .ok_or_else(|| AuthenticateError::new("a request with no Authorization"))?;
-        let (credential, headers, signature) = parts(authorization)?;
-        let (access_key, credential_scope) = credential
-            .split_once('/')
-            .ok_or_else(|| AuthenticateError::new("a credential that names no access key"))?;
-        if let Some(named) = self.named.as_deref().filter(|named| *named != access_key) {
-            return Err(AuthenticateError::new(format!(
-                "the request is signed by '{access_key}' where its protocol named '{named}'"
-            )));
-        }
-        let payload = payload_of(request, signing.length())?;
-        let signed = Signed::of(request, &scope, Some(headers), &payload)?;
-        if signed.credential_scope != credential_scope {
-            return Err(AuthenticateError::new(format!(
-                "a credential for {credential_scope}, and the far end answers for {}",
-                signed.credential_scope
-            )));
-        }
-        Ok(Claim::Presented(
-            Presented::passed(crate::mechanism(), access_key)
-                .with_proof(TO_SIGN, signed.to_sign)
-                .with_proof(SIGNATURE, signature),
-        ))
+/// The claim one signed request makes, of the access key its protocol named
+/// before it, where it named one.
+fn claimed(named: Option<&str>, response: &[u8]) -> Result<Claim, AuthenticateError> {
+    let signing = net::http::signing::read(response)
+        .map_err(|failure| AuthenticateError::new(failure.message))?;
+    let scope = Scope::read(&signing.scope)?;
+    let request = &signing.request;
+    let authorization = request
+        .header_value(codec::header::AUTHORIZATION)
+        .ok_or_else(|| AuthenticateError::new("a request with no Authorization"))?;
+    let (credential, headers, signature) = parts(authorization)?;
+    let (access_key, credential_scope) = credential
+        .split_once('/')
+        .ok_or_else(|| AuthenticateError::new("a credential that names no access key"))?;
+    if let Some(named) = named.filter(|named| *named != access_key) {
+        return Err(AuthenticateError::new(format!(
+            "the request is signed by '{access_key}' where its protocol named '{named}'"
+        )));
     }
+    let payload = payload_of(request, signing.length())?;
+    let signed = Signed::of(request, &scope, Some(headers), &payload)?;
+    if signed.credential_scope != credential_scope {
+        return Err(AuthenticateError::new(format!(
+            "a credential for {credential_scope}, and the far end answers for {}",
+            signed.credential_scope
+        )));
+    }
+    Ok(Claim::Presented(
+        Presented::passed(crate::mechanism(), access_key)
+            .with_proof(TO_SIGN, signed.to_sign)
+            .with_proof(SIGNATURE, signature),
+    ))
 }
 
 /// The gate: an `aws-sigv4` claim checked against the secret access key
