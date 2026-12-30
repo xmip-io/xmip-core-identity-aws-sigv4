@@ -1,6 +1,6 @@
-# xmip-core-authenticate-aws-sigv4
+# xmip-core-identity-aws-sigv4
 
-Authenticate by AWS Signature Version 4, both sides: a request a Location sends signed with the access key a Party holds, and a far end's signed request read into a claim the gates check. A technology of [xmip-core-authenticate](https://github.com/xmip-io/xmip-core-authenticate).
+Authenticate by AWS Signature Version 4, both sides: a request a Location sends signed with the access key a Party holds, and a far end's signed request read into a claim the gates check. A technology of [xmip-core-identity](https://github.com/xmip-io/xmip-core-identity).
 
 The steps AWS documents, in order: a canonical form of the request, a string to sign naming the moment and the scope, a signing key derived from the secret through four HMACs, and the signature.
 
@@ -17,7 +17,7 @@ The date and `x-amz-content-sha256` are the protocol's headers, and the technolo
 
 The module declares its own mechanism, `aws-sigv4`, a shared secret that authenticates at the transport (`mechanism()`). It is the mechanism's computation in its own module (the owner, 2026-12-04: *Each authentication should be in its module aka repo*). A transport keeps only what frames the signed request, and links no mechanism (ADR-0068).
 
-`xmip-service` links the presenter, behind `authenticate-aws-sigv4`, which the AWS transports bring. The inward side serves the tests' far ends alone (open problem 33).
+`xmip-service` links the presenter, behind `identity-aws-sigv4`, which the AWS transports bring. The inward side serves the tests' far ends alone (open problem 33).
 
 ## Verification
 

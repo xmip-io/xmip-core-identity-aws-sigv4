@@ -1,5 +1,5 @@
 //! The inward side: a far end's signed request read into a claim for the
-//! gates (`authenticate::admit`), and the gate that checks the claim against
+//! gates (`identity::authenticate::admit`), and the gate that checks the claim against
 //! the secret access keys it holds.
 //!
 //! A far end hands the request in one step, as `net::http::signing` writes
@@ -14,11 +14,11 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
-use authenticate::admit::{Claim, Claiming, Inward, Opening};
-use authenticate::{AuthenticateError, Authenticator};
 use codec::hex;
 use context::Verified;
-use identify::Presented;
+use identity::authenticate::admit::{Claim, Claiming, Inward, Opening};
+use identity::authenticate::{AuthenticateError, Authenticator};
+use identity::identify::Presented;
 use xcore::{Mechanism, Secret};
 
 use crate::{ALGORITHM, Scope, Signed, mac, parts, payload_of};
@@ -93,14 +93,14 @@ impl Claiming for Reading {
 #[derive(Clone, Default)]
 pub struct SigV4Authenticator {
     keys: BTreeMap<String, Secret>,
-    freshness: authenticate::replay::Signed,
+    freshness: identity::authenticate::replay::Signed,
 }
 
 impl SigV4Authenticator {
     /// Set the clock and permitted request skew before opening the gate.
     #[must_use]
-    pub fn with_clock(mut self, clock: authenticate::clock::Clock) -> Self {
-        self.freshness = authenticate::replay::Signed::new(clock);
+    pub fn with_clock(mut self, clock: identity::authenticate::clock::Clock) -> Self {
+        self.freshness = identity::authenticate::replay::Signed::new(clock);
         self
     }
 

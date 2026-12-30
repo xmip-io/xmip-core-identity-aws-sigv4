@@ -9,8 +9,10 @@
 //! request is signed whatever protects the channel: the secret never
 //! travels, and what the signature covers does not change on the way.
 
-use authenticate::AuthenticateError;
-use authenticate::present::{Channel, Exchange, Form, Frame, Identity, Presenter, Said, Step};
+use identity::authenticate::AuthenticateError;
+use identity::authenticate::present::{
+    Channel, Exchange, Form, Frame, Identity, Presenter, Said, Step,
+};
 use xcore::{Mechanism, Secret, SecretKind};
 
 use crate::{ALGORITHM, Scope, Signed, payload_of};
@@ -39,7 +41,10 @@ impl Presenter for SigV4Presenter {
         _channel: &Channel,
     ) -> Result<Box<dyn Exchange>, AuthenticateError> {
         if form != AUTHORIZATION {
-            return Err(authenticate::present::unpresented(&self.mechanism(), form));
+            return Err(identity::authenticate::present::unpresented(
+                &self.mechanism(),
+                form,
+            ));
         }
         identity.held(SecretKind::Password, "aws-sigv4")?;
         if identity.value.is_empty() {

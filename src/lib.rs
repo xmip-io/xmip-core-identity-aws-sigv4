@@ -17,9 +17,9 @@
 //! ```text
 //! lib.rs      the scope, the canonical request, the string to sign, the
 //!             signing key and the payload hash: what both sides compute
-//! present.rs  outward: a request signed (authenticate::present)
+//! present.rs  outward: a request signed (identity::authenticate::present)
 //! admit.rs    inward: a far end's request, its claim for the gates
-//!             (authenticate::admit), and the gate that checks the claim
+//!             (identity::authenticate::admit), and the gate that checks the claim
 //! ```
 //!
 //! **What a transport keeps.** A request reaches the presenter, and a far
@@ -49,11 +49,11 @@ pub use present::SigV4Presenter;
 
 use std::borrow::Cow;
 
-use authenticate::AuthenticateError;
-use authenticate::zeroed::Zeroizing;
 use codec::digest::{HmacSha256, Sha256, hmac_sha256, sha256};
 use codec::hex;
 use codec::percent::encode;
+use identity::authenticate::AuthenticateError;
+use identity::authenticate::zeroed::Zeroizing;
 use net::http::Request;
 use xcore::{Assurance, IdentityClass, Layer, Mechanism};
 

@@ -2,8 +2,8 @@ use std::assert_matches;
 use std::sync::Arc;
 
 use super::*;
-use authenticate::admit::{Admit, Answer, Gated, Inward, Opening, Proving};
-use authenticate::present::{Channel, Identity, Presenter, Step};
+use identity::authenticate::admit::{Admit, Answer, Gated, Inward, Opening, Proving};
+use identity::authenticate::present::{Channel, Identity, Presenter, Step};
 use net::http::signing::challenge;
 use present::AUTHORIZATION;
 use xcore::{Secret, SecretKind, SecretName};
@@ -50,7 +50,7 @@ fn signed(request: Request, scope: &str, access_key: &str, key: &str) -> Request
 fn answered(request: &Request, length: u64, scope: &str) -> Answer {
     let gate = Proving(vec![Arc::new(
         SigV4Authenticator::new()
-            .with_clock(authenticate::clock::Clock::system(900).reading(|| 1_789_041_600))
+            .with_clock(identity::authenticate::clock::Clock::system(900).reading(|| 1_789_041_600))
             .holding("AKID", secret("secret")),
     )]);
     let inward: Vec<Arc<dyn Inward>> = vec![Arc::new(SigV4Inward)];
@@ -71,7 +71,7 @@ fn admitted(answer: &Answer) -> bool {
 fn the_mechanism_is_declared_here_as_a_shared_secret_that_authenticates() {
     let declared = mechanism();
     assert_eq!(declared.name(), "aws-sigv4");
-    assert_eq!(declared.module(), "xmip-core-authenticate-aws-sigv4");
+    assert_eq!(declared.module(), "xmip-core-identity-aws-sigv4");
     assert_eq!(declared.class(), IdentityClass::SharedSecret);
     assert_eq!(declared.layer(), Layer::Transport);
     assert!(declared.authenticates());
@@ -257,8 +257,10 @@ fn an_identity_the_presenter_cannot_sign_with_is_refused_and_no_secret_printed()
         .expect("a secret presented for no access key should be refused");
     assert!(nobody.message.contains("party-x.aws"), "{nobody}");
     assert!(!nobody.message.contains("wJalrXUtnFEMI"));
-    let basic =
-        authenticate::present::Form::new(authenticate::present::Frame::Authorization, "Basic");
+    let basic = identity::authenticate::present::Form::new(
+        identity::authenticate::present::Frame::Authorization,
+        "Basic",
+    );
     assert!(
         SigV4Presenter
             .present(Identity::new("AKID", &held), basic, &Channel::clear())
